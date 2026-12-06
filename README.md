@@ -232,7 +232,7 @@ When either service is enabled, the role adds a Loki datasource to the Grafana d
 
 The automatic datasource is skipped if `fabos_grafana_loki_datasource_enabled` is `false`, or if `fabos_grafana_datasources` already contains an entry with the same `uid` or `name`, so you can supply your own Loki datasource definition.
 
-Loki runs as a single-binary instance with filesystem storage (TSDB, schema v13) in a persistent named volume. The role creates that volume before starting Compose and makes it writable by the Loki container user, because the distroless Loki image does not provide a pre-owned `/loki` directory. Alloy keeps its read positions and state in a named volume and mounts each host directory listed in `fabos_grafana_alloy_host_log_dirs` read-only at the same path. Configuration files are written to `<config_dir>/loki/loki-config.yml` and `<config_dir>/alloy/config.alloy`; a change restarts only the affected service.
+Loki runs as a single-binary instance with filesystem storage (TSDB, schema v13) in a persistent named volume. A one-shot `loki-init` container (the Grafana image, run as root) makes the volume writable by the Loki container user before Loki starts, because the distroless Loki image does not provide a pre-owned `/loki` directory. This happens inside Docker, so it also works when the role runs in a container that cannot see the volume's host path, such as the SLM installer. Alloy keeps its read positions and state in a named volume and mounts each host directory listed in `fabos_grafana_alloy_host_log_dirs` read-only at the same path. Configuration files are written to `<config_dir>/loki/loki-config.yml` and `<config_dir>/alloy/config.alloy`; a change restarts only the affected service.
 
 ### Alloy configuration
 

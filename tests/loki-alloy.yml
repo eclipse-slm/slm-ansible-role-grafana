@@ -58,7 +58,15 @@
         alloy: "{{ grafana_loki_files.results[2].content | b64decode }}"
       ansible.builtin.assert:
         that:
-          - compose.services.keys() | sort == ['alloy', 'grafana', 'loki']
+          - compose.services.keys() | sort == ['alloy', 'grafana', 'loki', 'loki-init']
+          # The data volume is handed to the Loki user by a one-shot container, not from the host: the Loki image
+          # has no shell and the role may run in a container that does not see the Docker volume path.
+          - compose.services['loki-init'].user == '0:0'
+          - compose.services['loki-init'].image == compose.services.grafana.image
+          - compose.services['loki-init'].restart == 'no'
+          - compose.services['loki-init'].entrypoint == ['sh', '-c', 'chown 10001:10001 /loki && chmod 0750 /loki']
+          - (compose.services['loki-init'].volumes | selectattr('target', 'equalto', '/loki') | first).source == 'loki_data'
+          - compose.services.loki.depends_on['loki-init'].condition == 'service_completed_successfully'
           - compose.services.loki.ports[0].published | string == '3100'
           - >-
             (compose.services.loki.volumes | selectattr('target', 'equalto', '/etc/loki/config.yml') | first).source

@@ -34,9 +34,26 @@ services:
 {% endif %}
 {% if fabos_grafana_loki_enabled %}
 
+  # The Loki image has no shell and no /loki directory, so a fresh data volume would belong to root and Loki (non-root)
+  # would crash-loop. This one-shot container hands the volume to the Loki user before Loki starts. It does this inside
+  # Docker on purpose: the role may run in a container (the SLM installer) that does not see the volume's host path.
+  # The Grafana image is used because it is pulled anyway and has a shell.
+  loki-init:
+    image: "{{ fabos_grafana_image }}:{{ fabos_grafana_version }}"
+    restart: "no"
+    user: "0:0"
+    entrypoint: ["sh", "-c", "chown {{ fabos_grafana_loki_container_uid }}:{{ fabos_grafana_loki_container_gid }} /loki && chmod 0750 /loki"]
+    volumes:
+      - type: volume
+        source: loki_data
+        target: /loki
+
   loki:
     image: "{{ fabos_grafana_loki_image }}:{{ fabos_grafana_loki_version }}"
     restart: "{{ fabos_grafana_restart_policy }}"
+    depends_on:
+      loki-init:
+        condition: service_completed_successfully
     command:
       - -config.file=/etc/loki/config.yml
 {% if fabos_grafana_loki_publish_port %}
@@ -49,9 +66,6 @@ services:
       - type: volume
         source: loki_data
         target: /loki
-        # Keep the role-set ownership: copying image content would reset it to root.
-        volume:
-          nocopy: true
       - type: bind
         source: {{ ((fabos_grafana_config_dir ~ '/loki/loki-config.yml') | replace('$', '$$')) | to_json }}
         target: /etc/loki/config.yml
