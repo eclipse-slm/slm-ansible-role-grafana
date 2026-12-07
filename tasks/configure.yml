@@ -94,7 +94,7 @@
   when: >-
     _fabos_grafana_effective_datasources | length > 0
     or fabos_grafana_delete_datasources | length > 0
-    or fabos_grafana_datasource_prune
+    or (fabos_grafana_datasource_prune | bool)
   no_log: true
   notify: Restart Grafana after provisioning change
 
